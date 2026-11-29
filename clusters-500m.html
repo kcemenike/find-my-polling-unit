@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PU Agent Clusters — 75,937 clusters for 177,299 Polling Units</title>
+<meta name="description" content="Clustered polling units within 500m walking distance. Reduces 177,299 PUs to 75,937 agent assignments.">
+<meta name="theme-color" content="#e65100">
+<link rel="stylesheet" href="lib/leaflet.css" />
+<link rel="stylesheet" href="lib/MarkerCluster.css" />
+<link rel="stylesheet" href="lib/MarkerCluster.Default.css" />
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+#map { height: 100%; width: 100%; }
+
+.loading-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(40,20,0,0.92); z-index: 10000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #fff; font-size: 18px; transition: opacity 0.5s;
+}
+.loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loading-overlay h1 { font-size: 28px; margin-bottom: 8px; color: #ff9800; }
+.loading-overlay .subtitle { color: #aaa; margin-bottom: 30px; font-size: 14px; }
+.progress-bar { width: 320px; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #ff9800, #fff); width: 0%; transition: width 0.3s; }
+.loading-status { margin-top: 12px; font-size: 13px; color: #ccc; }
+
+.info-panel {
+  position: absolute; top: 10px; right: 10px; z-index: 1000;
+  background: #fff; border-radius: 8px; padding: 14px 18px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15); max-width: 300px;
+  font-size: 13px; line-height: 1.5;
+}
+.info-panel h2 { font-size: 15px; margin-bottom: 6px; color: #e65100; }
+.info-panel .stat { display: flex; justify-content: space-between; padding: 2px 0; }
+.info-panel .stat-label { color: #666; }
+.info-panel .stat-value { font-weight: 600; }
+.info-panel .divider { border-top: 1px solid #eee; margin: 8px 0; }
+
+.legend {
+  position: absolute; bottom: 30px; left: 10px; z-index: 1000;
+  background: #fff; border-radius: 8px; padding: 12px 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15); font-size: 12px;
+}
+.legend h3 { font-size: 13px; margin-bottom: 6px; }
+.legend-item { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+.search-box {
+  position: absolute; top: 10px; left: 60px; z-index: 1000;
+}
+.search-box input {
+  width: 280px; padding: 10px 14px; border: 2px solid #ddd;
+  border-radius: 8px; font-size: 14px; outline: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+.search-box input:focus { border-color: #ff9800; }
+.search-results {
+  background: #fff; border-radius: 0 0 8px 8px; max-height: 300px;
+  overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none;
+}
+.search-results.show { display: block; }
+.search-result {
+  padding: 8px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-size: 13px;
+}
+.search-result:hover { background: #fff3e0; }
+.search-result .cluster-size { color: #e65100; font-weight: 700; margin-right: 4px; }
+.search-result .location { color: #888; font-size: 11px; }
+
+.back-link {
+  position: absolute; top: 16px; left: 14px; z-index: 1001;
+  background: #fff; border-radius: 6px; padding: 6px 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15); text-decoration: none;
+  color: #333; font-size: 13px; font-weight: 600;
+}
+.back-link:hover { background: #f5f5f5; }
+
+.radius-toggle {
+  position: absolute; top: 16px; left: 100px; z-index: 1001;
+  background: #fff; border-radius: 6px; padding: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-size: 13px; font-weight: 600;
+  display: flex; gap: 0;
+}
+.toggle-active {
+  background: #e65100; color: #fff; padding: 4px 12px; border-radius: 4px;
+}
+.toggle-link {
+  color: #666; padding: 4px 12px; text-decoration: none; border-radius: 4px;
+}
+.toggle-link:hover { background: #f5f5f5; color: #333; }
+
+.cluster-popup { font-size: 13px; line-height: 1.6; }
+.cluster-popup h3 { font-size: 14px; color: #e65100; margin-bottom: 4px; }
+.cluster-popup .pu-list { max-height: 200px; overflow-y: auto; margin-top: 6px; padding-left: 16px; }
+.cluster-popup .pu-list li { margin-bottom: 2px; font-size: 12px; }
+.cluster-popup .meta { color: #888; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading">
+  <h1>Agent Clusters</h1>
+  <div class="subtitle">75,937 clusters for 177,299 polling units (500m radius)</div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="loading-status" id="loadingStatus">Loading state data...</div>
+</div>
+
+<div id="map"></div>
+
+<a href="index.html" class="back-link">&larr; PU Map</a>
+<div class="radius-toggle">
+  <span class="toggle-active">500m</span>
+  <a href="clusters-1km.html" class="toggle-link">1km</a>
+</div>
+
+<div class="search-box">
+  <input type="text" id="search" placeholder="Search ward, LGA, or state..." autocomplete="off">
+  <div class="search-results" id="searchResults"></div>
+</div>
+
+<div class="info-panel" id="infoPanel">
+  <h2>Agent Clusters</h2>
+  <div class="stat"><span class="stat-label">Total Clusters</span><span class="stat-value" id="statClusters">0</span></div>
+  <div class="stat"><span class="stat-label">Total PUs</span><span class="stat-value" id="statPUs">0</span></div>
+  <div class="stat"><span class="stat-label">Agents Saved</span><span class="stat-value" id="statSaved">0</span></div>
+  <div class="divider"></div>
+  <div class="stat"><span class="stat-label">Cluster Radius</span><span class="stat-value">500m</span></div>
+  <div class="stat"><span class="stat-label">Constrained To</span><span class="stat-value">Ward</span></div>
+  <div class="stat"><span class="stat-label">Algorithm</span><span class="stat-value">Max-Cover</span></div>
+  <div class="divider"></div>
+  <div id="stateInfo" style="font-size:12px;color:#888">Click a cluster for details</div>
+</div>
+
+<div class="legend">
+  <h3>Cluster Size</h3>
+  <div class="legend-item"><div class="legend-dot" style="background:#4fc3f7"></div> 1 PU (singleton)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#66bb6a"></div> 2–5 PUs</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff9800"></div> 6–10 PUs</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f44336"></div> 11–20 PUs</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#9c27b0"></div> 21+ PUs</div>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/leaflet.markercluster.js"></script>
+<script>
+var map = L.map('map', {
+  center: [9.05, 7.49],
+  zoom: 6,
+  zoomControl: true
+});
+
+L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+  subdomains: '0123',
+  attribution: '&copy; Google',
+  maxZoom: 20
+}).addTo(map);
+
+var STATES = [
+  'abia','adamawa','akwa-ibom','anambra','bauchi','bayelsa','benue','borno',
+  'cross-river','delta','ebonyi','edo','ekiti','enugu','fct','gombe',
+  'imo','jigawa','kaduna','kano','katsina','kebbi','kogi','kwara',
+  'lagos','nasarawa','niger','ogun','ondo','osun','oyo','plateau',
+  'rivers','sokoto','taraba','yobe','zamfara'
+];
+
+function clusterColor(n) {
+  if (n === 1) return '#4fc3f7';
+  if (n <= 5) return '#66bb6a';
+  if (n <= 10) return '#ff9800';
+  if (n <= 20) return '#f44336';
+  return '#9c27b0';
+}
+
+function clusterRadius(n) {
+  if (n === 1) return 5;
+  if (n <= 5) return 7;
+  if (n <= 10) return 9;
+  if (n <= 20) return 11;
+  return 13;
+}
+
+var markerGroup = L.markerClusterGroup({
+  maxClusterRadius: 50,
+  disableClusteringAtZoom: 13,
+  spiderfyOnMaxZoom: true,
+  chunkedLoading: true,
+  iconCreateFunction: function(cluster) {
+    var children = cluster.getAllChildMarkers();
+    var totalPUs = 0;
+    children.forEach(function(m) { totalPUs += m.options.puCount || 1; });
+    var size = totalPUs > 500 ? 50 : totalPUs > 100 ? 42 : totalPUs > 20 ? 36 : 30;
+    return L.divIcon({
+      html: '<div style="background:rgba(230,81,0,0.8);color:#fff;border-radius:50%;width:'+size+'px;height:'+size+'px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:'+(size > 36 ? 12 : 11)+'px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">'+children.length+'</div>',
+      className: '',
+      iconSize: [size, size]
+    });
+  }
+});
+
+var allClusters = [];
+var totalClusters = 0;
+var totalPUs = 0;
+var loaded = 0;
+
+function loadState(idx) {
+  if (idx >= STATES.length) {
+    finishLoading();
+    return;
+  }
+  var slug = STATES[idx];
+  fetch('clusters-500m/' + slug + '.json')
+    .then(function(r) { return r.json(); })
+    .then(function(clusters) {
+      clusters.forEach(function(c) {
+        var color = clusterColor(c.n);
+        var r = clusterRadius(c.n);
+        var marker = L.circleMarker([c.la, c.ln], {
+          radius: r,
+          fillColor: color,
+          color: '#fff',
+          weight: 1.5,
+          opacity: 1,
+          fillOpacity: 0.85,
+          puCount: c.n
+        });
+
+        var puListHtml = '';
+        if (c.pus && c.pus.length > 0) {
+          puListHtml = '<ol class="pu-list">';
+          c.pus.forEach(function(pu) {
+            puListHtml += '<li><strong>' + pu.c + '</strong> ' + pu.n + '</li>';
+          });
+          puListHtml += '</ol>';
+        }
+
+        marker.bindPopup(
+          '<div class="cluster-popup">' +
+          '<h3>' + c.n + ' Polling Unit' + (c.n > 1 ? 's' : '') + '</h3>' +
+          '<div class="meta">' + c.w + ' &bull; ' + c.l + ' &bull; ' + c.s + '</div>' +
+          (c.r > 0 ? '<div class="meta">Radius: ' + c.r + 'm</div>' : '') +
+          puListHtml +
+          '</div>',
+          { maxWidth: 320, maxHeight: 350 }
+        );
+
+        markerGroup.addLayer(marker);
+        allClusters.push(c);
+        totalClusters++;
+        totalPUs += c.n;
+      });
+
+      loaded++;
+      var pct = Math.round(loaded / STATES.length * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('loadingStatus').textContent = slug.replace(/-/g,' ').toUpperCase() + ' (' + loaded + '/' + STATES.length + ')';
+
+      setTimeout(function() { loadState(idx + 1); }, 50);
+    })
+    .catch(function() {
+      loaded++;
+      setTimeout(function() { loadState(idx + 1); }, 50);
+    });
+}
+
+function finishLoading() {
+  map.addLayer(markerGroup);
+  document.getElementById('loading').classList.add('hidden');
+  document.getElementById('statClusters').textContent = totalClusters.toLocaleString();
+  document.getElementById('statPUs').textContent = totalPUs.toLocaleString();
+  document.getElementById('statSaved').textContent = (totalPUs - totalClusters).toLocaleString() +
+    ' (' + Math.round((totalPUs - totalClusters) / totalPUs * 100) + '%)';
+}
+
+loadState(0);
+
+// Search
+var searchInput = document.getElementById('search');
+var searchResults = document.getElementById('searchResults');
+var searchTimeout = null;
+
+searchInput.addEventListener('input', function() {
+  clearTimeout(searchTimeout);
+  var q = this.value.trim().toLowerCase();
+  if (q.length < 2) {
+    searchResults.classList.remove('show');
+    return;
+  }
+  searchTimeout = setTimeout(function() {
+    var results = [];
+    var seen = {};
+    for (var i = 0; i < allClusters.length && results.length < 50; i++) {
+      var c = allClusters[i];
+      var text = (c.w + ' ' + c.l + ' ' + c.s).toLowerCase();
+      if (text.indexOf(q) !== -1) {
+        // Group by ward
+        var wardKey = c.s + '|' + c.l + '|' + c.w;
+        if (!seen[wardKey]) {
+          seen[wardKey] = { clusters: 0, pus: 0, la: c.la, ln: c.ln, w: c.w, l: c.l, s: c.s };
+        }
+        seen[wardKey].clusters++;
+        seen[wardKey].pus += c.n;
+      }
+      // Also search PU names
+      if (c.pus) {
+        for (var j = 0; j < c.pus.length; j++) {
+          if (c.pus[j].n.toLowerCase().indexOf(q) !== -1 || c.pus[j].c.indexOf(q) !== -1) {
+            results.push({
+              type: 'pu',
+              name: c.pus[j].n,
+              code: c.pus[j].c,
+              cluster: c,
+              w: c.w, l: c.l, s: c.s
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    var html = '';
+    var wards = Object.values(seen).sort(function(a,b) { return b.pus - a.pus; });
+    wards.slice(0, 20).forEach(function(w) {
+      html += '<div class="search-result" data-lat="' + w.la + '" data-lng="' + w.ln + '" data-zoom="14">' +
+        '<span class="cluster-size">' + w.clusters + ' clusters</span> ' + w.pus + ' PUs<br>' +
+        '<span class="location">' + w.w + ' &bull; ' + w.l + ' &bull; ' + w.s + '</span></div>';
+    });
+    results.slice(0, 10).forEach(function(r) {
+      html += '<div class="search-result" data-lat="' + r.cluster.la + '" data-lng="' + r.cluster.ln + '" data-zoom="16">' +
+        r.name + '<br><span class="location">' + r.code + ' &bull; ' + r.w + ' &bull; ' + r.l + '</span></div>';
+    });
+
+    if (html) {
+      searchResults.innerHTML = html;
+      searchResults.classList.add('show');
+      searchResults.querySelectorAll('.search-result').forEach(function(el) {
+        el.addEventListener('click', function() {
+          var lat = parseFloat(this.dataset.lat);
+          var lng = parseFloat(this.dataset.lng);
+          var zoom = parseInt(this.dataset.zoom);
+          map.setView([lat, lng], zoom);
+          searchResults.classList.remove('show');
+          searchInput.value = '';
+        });
+      });
+    } else {
+      searchResults.innerHTML = '<div class="search-result" style="color:#999">No results</div>';
+      searchResults.classList.add('show');
+    }
+  }, 200);
+});
+
+searchInput.addEventListener('blur', function() {
+  setTimeout(function() { searchResults.classList.remove('show'); }, 200);
+});
+</script>
+</body>
+</html>

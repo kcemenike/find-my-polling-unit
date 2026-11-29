@@ -1,0 +1,150 @@
+{
+  "abia": {
+    "clusters": 1436,
+    "pus": 4062
+  },
+  "adamawa": {
+    "clusters": 2159,
+    "pus": 4104
+  },
+  "akwa-ibom": {
+    "clusters": 2624,
+    "pus": 4353
+  },
+  "anambra": {
+    "clusters": 1615,
+    "pus": 5720
+  },
+  "bauchi": {
+    "clusters": 2935,
+    "pus": 5423
+  },
+  "bayelsa": {
+    "clusters": 507,
+    "pus": 2244
+  },
+  "benue": {
+    "clusters": 3198,
+    "pus": 5102
+  },
+  "borno": {
+    "clusters": 2582,
+    "pus": 5071
+  },
+  "cross-river": {
+    "clusters": 1444,
+    "pus": 3281
+  },
+  "delta": {
+    "clusters": 1802,
+    "pus": 6316
+  },
+  "ebonyi": {
+    "clusters": 1863,
+    "pus": 2946
+  },
+  "edo": {
+    "clusters": 1531,
+    "pus": 4519
+  },
+  "ekiti": {
+    "clusters": 644,
+    "pus": 2445
+  },
+  "enugu": {
+    "clusters": 1830,
+    "pus": 4145
+  },
+  "fct": {
+    "clusters": 840,
+    "pus": 2822
+  },
+  "gombe": {
+    "clusters": 1613,
+    "pus": 2988
+  },
+  "imo": {
+    "clusters": 2310,
+    "pus": 4758
+  },
+  "jigawa": {
+    "clusters": 2708,
+    "pus": 4522
+  },
+  "kaduna": {
+    "clusters": 3679,
+    "pus": 8012
+  },
+  "kano": {
+    "clusters": 4158,
+    "pus": 11222
+  },
+  "katsina": {
+    "clusters": 3667,
+    "pus": 6652
+  },
+  "kebbi": {
+    "clusters": 2001,
+    "pus": 3743
+  },
+  "kogi": {
+    "clusters": 1744,
+    "pus": 3508
+  },
+  "kwara": {
+    "clusters": 1258,
+    "pus": 2887
+  },
+  "lagos": {
+    "clusters": 1771,
+    "pus": 13325
+  },
+  "nasarawa": {
+    "clusters": 1630,
+    "pus": 3256
+  },
+  "niger": {
+    "clusters": 2842,
+    "pus": 4950
+  },
+  "ogun": {
+    "clusters": 2606,
+    "pus": 5042
+  },
+  "ondo": {
+    "clusters": 1683,
+    "pus": 3933
+  },
+  "osun": {
+    "clusters": 1422,
+    "pus": 3763
+  },
+  "oyo": {
+    "clusters": 2229,
+    "pus": 6390
+  },
+  "plateau": {
+    "clusters": 2729,
+    "pus": 4989
+  },
+  "rivers": {
+    "clusters": 1610,
+    "pus": 6866
+  },
+  "sokoto": {
+    "clusters": 2115,
+    "pus": 3991
+  },
+  "taraba": {
+    "clusters": 1888,
+    "pus": 3597
+  },
+  "yobe": {
+    "clusters": 1401,
+    "pus": 2823
+  },
+  "zamfara": {
+    "clusters": 1863,
+    "pus": 3529
+  }
+}
