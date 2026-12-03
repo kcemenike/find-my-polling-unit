@@ -200,9 +200,60 @@ var markerGroup = L.markerClusterGroup({
 });
 
 var allClusters = [];
+var wardIndex = {};  // "state|lga|ward" -> [cluster, ...]
 var totalClusters = 0;
 var totalPUs = 0;
 var loaded = 0;
+var wardHighlight = null;
+
+function convexHull(points) {
+  if (points.length < 3) return points.slice();
+  points = points.slice().sort(function(a,b) { return a[0]-b[0] || a[1]-b[1]; });
+  var lower = [];
+  for (var i = 0; i < points.length; i++) {
+    while (lower.length >= 2 && cross(lower[lower.length-2], lower[lower.length-1], points[i]) <= 0)
+      lower.pop();
+    lower.push(points[i]);
+  }
+  var upper = [];
+  for (var i = points.length-1; i >= 0; i--) {
+    while (upper.length >= 2 && cross(upper[upper.length-2], upper[upper.length-1], points[i]) <= 0)
+      upper.pop();
+    upper.push(points[i]);
+  }
+  upper.pop(); lower.pop();
+  return lower.concat(upper);
+}
+function cross(o, a, b) { return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]); }
+
+function highlightWard(wardKey) {
+  if (wardHighlight) { map.removeLayer(wardHighlight); wardHighlight = null; }
+  var clusters = wardIndex[wardKey];
+  if (!clusters || clusters.length === 0) return;
+  var points = [];
+  clusters.forEach(function(c) {
+    if (c.pus) {
+      c.pus.forEach(function(pu) {
+        // Use cluster centroid for each PU (we don't have individual PU coords here)
+      });
+    }
+    points.push([c.la, c.ln]);
+  });
+  if (points.length < 3) {
+    // For 1-2 points, draw a circle instead
+    var cla = points.reduce(function(s,p){return s+p[0]},0) / points.length;
+    var cln = points.reduce(function(s,p){return s+p[1]},0) / points.length;
+    wardHighlight = L.circle([cla, cln], { radius: 600, color: '#e65100', weight: 2, fillColor: '#000', fillOpacity: 0.15, dashArray: '6,4' }).addTo(map);
+  } else {
+    var hull = convexHull(points);
+    var latlngs = hull.map(function(p) { return [p[0], p[1]]; });
+    wardHighlight = L.polygon(latlngs, { color: '#e65100', weight: 2, fillColor: '#000', fillOpacity: 0.15, dashArray: '6,4' }).addTo(map);
+  }
+  var info = clusters[0];
+  document.getElementById('stateInfo').innerHTML =
+    '<strong>' + info.w + '</strong><br>' + info.l + ', ' + info.s +
+    '<br>' + clusters.length + ' clusters, ' + clusters.reduce(function(s,c){return s+c.n},0) + ' PUs';
+}
 
 function loadState(idx) {
   if (idx >= STATES.length) {
@@ -245,6 +296,14 @@ function loadState(idx) {
           { maxWidth: 320, maxHeight: 350 }
         );
 
+        var wardKey = c.s + '|' + c.l + '|' + c.w;
+        if (!wardIndex[wardKey]) wardIndex[wardKey] = [];
+        wardIndex[wardKey].push(c);
+
+        (function(wk) {
+          marker.on('click', function() { highlightWard(wk); });
+        })(wardKey);
+
         markerGroup.addLayer(marker);
         allClusters.push(c);
         totalClusters++;
@@ -274,6 +333,11 @@ function finishLoading() {
 }
 
 loadState(0);
+
+map.on('click', function() {
+  if (wardHighlight) { map.removeLayer(wardHighlight); wardHighlight = null; }
+  document.getElementById('stateInfo').innerHTML = 'Click a cluster for details';
+});
 
 // Search
 var searchInput = document.getElementById('search');
