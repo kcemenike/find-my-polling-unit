@@ -73,10 +73,23 @@ tr:hover td { background: #f8fdf8; }
 .back-links a { color: #00a651; text-decoration: none; margin-right: 16px; }
 .back-links a:hover { text-decoration: underline; }
 
+.stat-cards {
+  max-width: 1100px; margin: 16px auto; padding: 0 16px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+}
+.stat-card {
+  background: #fff; border: 1px solid #e8e8e8; border-radius: 10px;
+  padding: 14px 16px; text-align: center;
+}
+.stat-card .val { font-size: 22px; font-weight: 800; color: #00a651; }
+.stat-card .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+.stat-card .detail { font-size: 11px; color: #aaa; margin-top: 2px; }
+
 @media (max-width: 700px) {
   .controls { flex-direction: column; }
   .controls input, .controls select { width: 100%; }
   td, th { padding: 6px 8px; font-size: 12px; }
+  .stat-cards { grid-template-columns: repeat(3, 1fr); }
 }
 </style>
 </head>
@@ -84,13 +97,15 @@ tr:hover td { background: #f8fdf8; }
 
 <div class="header">
   <h1>Ward Directory</h1>
-  <div class="sub">8,839 wards &middot; 177,299 polling units &middot; Collation centre locations</div>
+  <div class="sub">8,838 wards &middot; 177,299 polling units &middot; Collation centre locations</div>
 </div>
 
 <div class="back-links">
   <a href="index.html">&larr; PU Map</a>
   <a href="clusters-500m.html">Agent Clusters</a>
 </div>
+
+<div class="stat-cards" id="statCards"></div>
 
 <div class="controls">
   <input type="text" id="search" placeholder="Search ward, LGA, state, or collation centre..." autocomplete="off">
@@ -146,6 +161,24 @@ fetch('ward.json').then(function(r) { return r.json(); }).then(function(data) {
   applyFilters();
 });
 
+function updateStats(wards) {
+  if (!wards.length) {
+    document.getElementById('statCards').innerHTML = '';
+    return;
+  }
+  var puCounts = wards.map(function(w) { return w.p || 0; }).sort(function(a,b) { return a-b; });
+  var totalPUs = puCounts.reduce(function(a,b) { return a+b; }, 0);
+  var avg = (totalPUs / wards.length).toFixed(1);
+  var median = puCounts[Math.floor(puCounts.length / 2)];
+  var minWard = wards.reduce(function(a,b) { return (a.p||0) < (b.p||0) ? a : b; });
+  var maxWard = wards.reduce(function(a,b) { return (a.p||0) > (b.p||0) ? a : b; });
+  document.getElementById('statCards').innerHTML =
+    '<div class="stat-card"><div class="val">' + totalPUs.toLocaleString() + '</div><div class="label">Polling Units</div></div>' +
+    '<div class="stat-card"><div class="val">' + avg + '</div><div class="label">Avg PUs / Ward</div><div class="detail">Median: ' + median + '</div></div>' +
+    '<div class="stat-card"><div class="val">' + maxWard.p + '</div><div class="label">Largest Ward</div><div class="detail">' + esc(maxWard.n) + ', ' + esc(maxWard.l) + '</div></div>' +
+    '<div class="stat-card"><div class="val">' + minWard.p + '</div><div class="label">Smallest Ward</div><div class="detail">' + esc(minWard.n) + ', ' + esc(minWard.l) + '</div></div>';
+}
+
 function applyFilters() {
   var q = document.getElementById('search').value.trim().toLowerCase();
   var state = document.getElementById('stateFilter').value;
@@ -171,6 +204,7 @@ function applyFilters() {
   });
 
   PAGE = 1;
+  updateStats(filtered);
   render();
 }
 
