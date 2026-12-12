@@ -1045,6 +1045,20 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
       L.polyline([[pu.la, pu.ln], [ward.la, ward.ln]], {
         color: HIER_COLORS.ward, weight: 2, opacity: 0.6, dashArray: '6,8'
       }).addTo(highlightLayer);
+
+      // Highlight sibling PUs in the same ward (red)
+      var lgaKey = pu.s.toUpperCase() + '|' + pu.l.toUpperCase();
+      var wardUp = pu.w.toUpperCase();
+      var lgaPus = puByLGA[lgaKey] || [];
+      lgaPus.forEach(function(sibling) {
+        if (sibling.w.toUpperCase() === wardUp && sibling.c !== pu.c) {
+          var isWardCentre = Math.abs(sibling.la - ward.la) < 0.0001 && Math.abs(sibling.ln - ward.ln) < 0.0001;
+          if (!isWardCentre) {
+            L.circleMarker([sibling.la, sibling.ln], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#e74c3c', fillOpacity: 0.9 })
+              .bindPopup(puPopup(sibling)).addTo(highlightLayer);
+          }
+        }
+      });
     }
 
     if (lga) {
@@ -1306,7 +1320,7 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
       if (pu.w.toUpperCase() === wardUp) {
         var isWardCentre = Math.abs(pu.la - ward.la) < 0.0001 && Math.abs(pu.ln - ward.ln) < 0.0001;
         if (!isWardCentre) {
-          L.circleMarker([pu.la, pu.ln], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#00a651', fillOpacity: 0.9 })
+          L.circleMarker([pu.la, pu.ln], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#e74c3c', fillOpacity: 0.9 })
             .bindPopup(puPopup(pu)).addTo(highlightLayer);
         }
         bounds.extend([pu.la, pu.ln]);
